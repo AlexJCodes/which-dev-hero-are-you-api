@@ -39,22 +39,20 @@ npm --prefix client run dev
 
 ### Testing
 
-Copy `.env.test.example` to `.env.test` if it does not exist. Set separate values for `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD`. The test Compose project uses its own MySQL container and volume.
+Copy `.env.test.example` to `.env.test` if it does not exist. Keep the test database settings from the example and set separate test values for `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD`. Run the Compose command from a shell without exported database variables, since Compose gives those values priority over `.env.test`. The test Compose project uses its own MySQL container and volume.
 
 ```bash
+npm ci
+npm --prefix client ci
+npx playwright install chromium
 docker compose --env-file .env.test -p which-dev-hero-test up -d --wait
 ```
 
-To run the API against the test database on port `3001`, build and start it with `.env.test`.
-
-```bash
-npm run build
-node --env-file=.env.test dist/server.js
-```
+Playwright builds and starts the test API at `http://localhost:3001` and starts Vite at `http://localhost:5174`. The API uses `dev_hero_test` on `127.0.0.1:3307` with the password from `.env.test`. Playwright waits for the API's database health check and sets `VITE_API_BASE_URL` to the test API for the frontend. Leave both app ports free before you start. Playwright stops both app servers when it exits. The MySQL container stays running until you stop it with Compose.
 
 ### Stop the local services
 
-Stop the API and frontend with `Ctrl+C` in their respective terminals. Run the `down` command for each database you want to stop.
+If you started the API and frontend yourself, stop them with `Ctrl+C` in their respective terminals. Run the `down` command for each database you want to stop.
 
 ```bash
 # Development
@@ -81,11 +79,11 @@ Compose preserves the data volumes. On the first start with a fresh volume, MySQ
 
 ```bash
 npm run build
-npm exec -- biome lint src
+npm run lint
 npm --prefix client run verify
 ```
 
-The backend build checks TypeScript. The frontend verification runs its type check, lint, and production build.
+The backend build checks TypeScript. Root lint includes `playwright.config.ts` and the TypeScript files under `__tests__/`. The frontend verification runs its type check, lint, and production build.
 
 ## Testing and course assignments
 
@@ -103,7 +101,16 @@ The documentation below is in Swedish and will be updated as I work through the 
 
 ### Running the tests
 
-I'll add the actual commands for unit, integration and E2E tests, including one command to run the full suite, once they work.
+Run the commands below from the repository root. Start the test database as described in [Testing](#testing) before running tests.
+
+| Command | What it does |
+| --- | --- |
+| `npm run test:e2e` | Run the Chromium tests headless. |
+| `npm run test:e2e:headed` | Run the tests in a visible Chromium window. |
+| `npm run test:e2e:ui` | Open Playwright UI mode and choose a test to run. |
+| `npm run test:e2e:report` | Open the generated HTML report. |
+
+The first E2E test checks that the landing page shows the main heading, username field, and both buttons. The HTML report is saved in `playwright-report/`. Playwright saves failure screenshots and traces in `test-results/`. Both directories are Git-ignored. I'll add the unit and integration test commands once those suites are in place.
 
 ### Test overview (assignment 2)
 
@@ -121,7 +128,7 @@ I've identified three possible bugs that I want to reproduce with tests before c
 
 ### Test results
 
-I'll add links to the E2E and CI runs here once I've run the tests.
+I ran the landing page smoke test locally in headless, headed and UI mode. I'll add links to CI runs once those are in place.
 
 #### Screenshots
 
@@ -129,7 +136,7 @@ Screenshots of the passing unit and integration test suites will be added direct
 
 ### AI-assisted work
 
-I've used ChatGPT to discuss the requirements, review the code and prepare the test plan and documentation. I've also used Codex to help restore the database environment. I want to write the tests myself and use AI to review them and suggest improvements. I'll add a concrete example of what I had to check or correct during the E2E work once I've done it. See [AI log](docs/testing/ai-log.md).
+I've used ChatGPT to discuss the requirements, review the code and prepare the test plan and documentation. I set up Playwright and wrote the first smoke test with guidance from ChatGPT. Codex reviewed the setup and found that the root lint command passed while skipping the Playwright files. We updated Biome so it includes them. See the [AI log](docs/testing/ai-log.md).
 
 ### Reflection (assignment 2)
 

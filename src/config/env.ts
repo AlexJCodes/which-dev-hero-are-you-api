@@ -25,6 +25,7 @@ export const env = {
 	dbUser: getRequiredEnvValue('DB_USER'),
 	dbPassword: getRequiredEnvValue('DB_PASSWORD'),
 	dbName: getRequiredEnvValue('DB_NAME'),
+	dbSslMode: process.env.DB_SSL_MODE ?? 'required',
 	dbSslCa: process.env.DB_SSL_CA,
 	dbSslCaPath: process.env.DB_SSL_CA_PATH,
 }

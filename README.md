@@ -178,82 +178,60 @@ Example response:
 }
 ```
 
-## Environment Variables
+## Local Development
 
-### Backend
+The previous local backend configuration pointed at an Aiven hostname that failed DNS resolution (`ENOTFOUND`). The configured CA file was also missing at its referenced path, which could stop the API during startup. Local development uses MySQL 8.4 through Docker Compose.
 
-Create a `.env` file in the project root.
+Use Docker with the Compose plugin and Node.js 22.12 or newer. Run the following from the repository root.
 
-```env
-PORT=3000
-CLIENT_ORIGIN=http://localhost:5173
+### Configure and start development
 
-DB_HOST=
-DB_PORT=
-DB_USER=
-DB_PASSWORD=
-DB_NAME=
-DB_SSL_CA_PATH=
-```
-
-### Frontend
-
-Create a `.env` file inside the `client` folder.
-
-```env
-VITE_API_BASE_URL=http://localhost:3000
-```
-
-A frontend example file is included:
-
-```txt
-client/.env.example
-```
-
-## Getting Started
-
-### 1. Install backend dependencies
+Create `.env` from `.env.example` and `client/.env` from `client/.env.example`. Back up any existing files before replacing them. Fill in `DB_PASSWORD` for the application user and `MYSQL_ROOT_PASSWORD` for the container's root user. Keep the frontend's `VITE_API_BASE_URL` set to `http://localhost:3000`.
 
 ```bash
-npm install
-```
-
-### 2. Install frontend dependencies
-
-```bash
-cd client
-npm install
-```
-
-### 3. Start the backend
-
-From the project root:
-
-```bash
+docker compose up -d --wait
+npm ci
+npm --prefix client ci
 npm run dev
 ```
 
-The API runs on:
-
-```txt
-http://localhost:3000
-```
-
-### 4. Start the frontend
-
-From the `client` folder:
+In a second terminal at the repository root, start the frontend.
 
 ```bash
-npm run dev
+npm --prefix client run dev
 ```
 
-The frontend usually runs on:
+The frontend runs at [localhost:5173](http://localhost:5173) (or the URL Vite prints). The API runs at [localhost:3000](http://localhost:3000). Check `/health`, `/questions`, and `/characters`, then complete the quiz and reload the resulting `?submission=...` URL.
 
-```txt
-http://localhost:5173
+### Start the test database
+
+Create `.env.test` from `.env.test.example` and fill in both passwords with values specific to the test database. The test project has its own MySQL container and volume. Development uses `dev_hero_dev` on port `3306`, and test uses `dev_hero_test` on port `3307`. Both ports bind to `127.0.0.1`. The private environment files are Git-ignored.
+
+```bash
+docker compose --env-file .env.test -p which-dev-hero-test up -d --wait
 ```
 
-If port `5173` is already in use, Vite may start on `5174`.
+To run a second API instance against the test database on port `3001`, use the commands below. Set `VITE_API_BASE_URL=http://localhost:3001` when starting Vite if you want to use that API from the frontend.
+
+```bash
+npm run build
+node --env-file=.env.test dist/server.js
+```
+
+### Stop and restart
+
+Stop Node and Vite with `Ctrl+C` in their respective terminals. Bring down either database using its Compose project.
+
+```bash
+docker compose down
+docker compose --env-file .env.test -p which-dev-hero-test down
+```
+
+`down` preserves the named volumes. On the first start with a fresh volume, MySQL loads `database/schema.sql` followed by `database/seed.sql`. To recreate either database from those files, add `--volumes` to that project's `down` command and start it again. This permanently deletes the selected project's database and any saved results. See the [MySQL image initialization reference](https://hub.docker.com/_/mysql).
+
+### Database TLS
+
+The local examples set `DB_SSL_MODE=disabled`, which the API accepts only for a loopback host. Remote deployments use `DB_SSL_MODE=required` by default and verify the server certificate against the supplied CA. Set `DB_SSL_CA` to the PEM text or `DB_SSL_CA_PATH` to a readable PEM file. See the [MySQL2 TLS configuration reference](https://sidorares.github.io/node-mysql2/docs/documentation/ssl).
 
 ## Development Checks
 

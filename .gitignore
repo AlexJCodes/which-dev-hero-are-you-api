@@ -1,9 +1,7 @@
 node_modules
 dist
 .env
+.env.*
+!.env.example
+!.env.test.example
 certs/
-certs/ca.pem
-
-# Frontend environment variables
-client/.env
-client/.env.local

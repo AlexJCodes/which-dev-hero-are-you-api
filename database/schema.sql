@@ -6,7 +6,6 @@
 -- questions
 -- answer_options
 -- submissions
----------------------------------------------------------------------------------------------
 
 CREATE TABLE characters (
 	id VARCHAR(50) PRIMARY KEY,

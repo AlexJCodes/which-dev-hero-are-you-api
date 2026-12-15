@@ -14,7 +14,23 @@ function getSslCaCertificate(): string {
 	throw new Error('Missing DB_SSL_CA or DB_SSL_CA_PATH environment variable.')
 }
 
-const sslCaCertificate = getSslCaCertificate()
+function getSslOptions() {
+	if (env.dbSslMode === 'disabled') {
+		if (!['127.0.0.1', 'localhost', '::1'].includes(env.dbHost)) {
+			throw new Error('DB_SSL_MODE=disabled requires a loopback DB_HOST.')
+		}
+		return undefined
+	}
+
+	if (env.dbSslMode !== 'required') {
+		throw new Error('DB_SSL_MODE must be required or disabled.')
+	}
+
+	return {
+		ca: getSslCaCertificate(),
+		rejectUnauthorized: true,
+	}
+}
 
 export const db = mysql.createPool({
 	host: env.dbHost,
@@ -23,10 +39,7 @@ export const db = mysql.createPool({
 	password: env.dbPassword,
 	database: env.dbName,
 
-	ssl: {
-		ca: sslCaCertificate,
-		rejectUnauthorized: true,
-	},
+	ssl: getSslOptions(),
 
 	connectionLimit: 10,
 })

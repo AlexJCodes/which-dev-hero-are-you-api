@@ -17,6 +17,25 @@ Users can:
 
 The frontend consumes data from the Express API, while the backend handles quiz questions, characters, submissions, and result calculation.
 
+## Live Demo
+
+Frontend:
+https://which-dev-hero.vercel.app/
+
+API:
+https://which-dev-hero-api.onrender.com
+
+## Deployment
+
+The project is deployed with separate frontend and backend hosting.
+
+- Frontend: Vercel
+- Backend: Render
+- Database: Aiven MySQL
+
+The frontend communicates with the deployed API through the `VITE_API_BASE_URL` environment variable.
+The backend uses configurable CORS origins through `CLIENT_ORIGIN`.
+
 ## Tech Stack
 
 ### Backend

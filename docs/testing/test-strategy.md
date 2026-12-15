@@ -15,11 +15,34 @@ När jag tog upp projektet igen fungerade inte den gamla Aiven-databasen. Med hj
 | CI | Tillfällig MySQL med samma schema och seed | GitHub Actions |
 | Production | `dev_hero_prod` på TiDB | Live via Vercel och Render |
 
-Jag vill kunna köra testerna utan att de påverkar den publicerade appen eller min utvecklingsdata. Playwright ska därför använda en separat frontend som pekar på test-API:t på port 3001. Innan tester som skriver data körs kontrollerar jag att API och databas verkligen tillhör testmiljön. Testdata som skapas behöver städas bort utan att påverka andra miljöer. Inga produktionsuppgifter i CI.
+Jag vill kunna köra testerna utan att de påverkar den publicerade appen eller min utvecklingsdata. Playwright startar en separat frontend på port 5174 och sätter `VITE_API_BASE_URL` till test-API:t på port 3001. Jag startar testdatabasen med Docker Compose innan jag kör Playwright. Playwright väntar på att API:ts hälsokontroll bekräftar att databasen går att nå. Innan tester som skriver data körs kontrollerar jag att API och databas verkligen tillhör testmiljön. Testdata som skapas behöver städas bort utan att påverka andra miljöer. Inga produktionsuppgifter i CI.
+
+## Testfiler
+
+```text
+__tests__/
+├── e2e/
+│   ├── landing.spec.ts
+│   ├── explore.spec.ts
+│   ├── quiz.spec.ts
+│   └── result.spec.ts
+├── integration/
+│   └── submissions.test.ts
+└── unit/
+    └── calculateResult.test.ts
+```
+
+Playwright letar efter `*.spec.ts` i `__tests__/e2e/`. Det första testet ligger i [landing.spec.ts](../../__tests__/e2e/landing.spec.ts). De övriga filerna är tomma tills jag skriver de planerade testerna. Biome kontrollerar TypeScript-filerna i alla tre mappar och `playwright.config.ts`.
+
+Jag delar upp testen med kommentarerna `Given`, `When` och `Then`. Det hjälper mig att se vilka förutsättningar jag behöver, vilken handling jag testar och vad jag förväntar mig efteråt.
+
+- **Given** beskriver förutsättningarna, till exempel att appen körs eller att testdata finns.
+- **When** beskriver vad användaren gör, till exempel att öppna startsidan.
+- **Then** innehåller kontrollerna av det förväntade resultatet, till exempel att rubriken och knapparna visas.
 
 ## Inlämning 1 – E2E med Playwright
 
-Jag har valt följande testfall. De är planerade, inte färdigskrivna.
+Jag har börjat med ett smoke test för startsidan. Följande testfall är fortfarande planerade.
 
 | ID | Testfall | Förväntat resultat |
 | --- | --- | --- |

@@ -7,7 +7,15 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["src/**/*.ts", "client/**/*.js", "client/**/*.css", "client/**/*.html", "*.json"]
+		"includes": [
+			"src/**/*.ts",
+			"__tests__/**/*.ts",
+			"playwright.config.ts",
+			"client/**/*.js",
+			"client/**/*.css",
+			"client/**/*.html",
+			"*.json"
+		]
 	},
 	"formatter": {
 		"enabled": true,

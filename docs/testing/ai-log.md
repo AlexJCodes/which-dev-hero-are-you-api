@@ -11,6 +11,8 @@ Tanken är att jag själv bestämmer vad som ska testas och vilket resultat jag 
 | Databas och miljö | Codex satte upp lokal MySQL via Docker och dokumenterade miljöerna i [PR #42](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/42). | Jag startade appen lokalt, skapade TiDB-databasen, importerade data och konfigurerade Render. Jag kontrollerade att appen fungerade lokalt och live. |
 | Kodgranskning | ChatGPT gick igenom projektet och föreslog tre möjliga buggar och testfall. | Jag valde vilka problem jag vill gå vidare med. De behöver fortfarande bekräftas med tester. |
 | Planering och dokumentation | Jag diskuterade krav och teststrategi med ChatGPT och fick hjälp att ta fram och formulera Markdown-dokumenten. | Jag har valt projekt, ambitionsnivå, arbetsordning och CI-demonstration. Dokumenten är arbetsutkast som jag går igenom mot uppgiftsinstruktionerna. |
+| Playwright och första smoke testet | Jag använde ChatGPT som stöd när jag installerade och konfigurerade Playwright och skrev [testet för startsidan](../../__tests__/e2e/landing.spec.ts). | Jag gjorde installationen själv och körde testet lokalt i headless, headed och UI-läge. |
+| Granskning av Playwright | Codex gick igenom testmiljön, konfigurationen och smoke testet. Granskningen visade att Biome hoppade över testfilerna och att ett exporterat `DB_PASSWORD` kunde gå före lösenordet i `.env.test`. Codex uppdaterade konfigurationen och dokumentationen och körde testet i headless Chromium. | Jag kan jämföra ändringarna med min egen körning och gå igenom hur test-API:t och testdatabasen väljs. |
 
 ## Det jag vill undersöka
 
@@ -28,4 +30,4 @@ För varje AI-moment som är relevant för testningen skriver jag kort:
 - Vad jag behövde ändra, rätta eller valde bort och varför.
 - Resultat, testfil, commit eller PR.
 
-Jag fyller sedan på README med ett konkret exempel från E2E-arbetet och min reflektion för inlämning 2 (5–10 meningar om mockning och AI). Jag vill utgå från vad som faktiskt hände, inte hitta på problem med AI-koden i efterhand.
+Jag har lagt till exemplet med lintingen i README. Min reflektion för inlämning 2 (5–10 meningar om mockning och AI) skriver jag efter att ha arbetat med de testerna. Jag vill utgå från vad som faktiskt hände, inte hitta på problem med AI-koden i efterhand.

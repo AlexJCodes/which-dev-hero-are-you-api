@@ -87,4 +87,52 @@ npm --prefix client run verify
 
 The backend build checks TypeScript. The frontend verification runs its type check, lint, and production build.
 
+## Testing and course assignments
+
+I'm using this project for both testing assignments. I'll start with assignment 1 and test the main user flows. Then I want to look closer at the logic, API calls and error handling and aim for VG in assignment 2.
+
+The documentation below is in Swedish and will be updated as I work through the assignments.
+
+| Document | Contents |
+| --- | --- |
+| [Assignment 1 – E2E](docs/testing/assignment-1.md) | Requirements and video plan |
+| [Assignment 2 – Unit and integration](docs/testing/assignment-2.md) | G/VG requirements and checklist |
+| [Test strategy](docs/testing/test-strategy.md) | Planned tests, environments and CI |
+| [Bug reports](docs/testing/bug-report.md) | Bugs, fixes and test results |
+| [AI log](docs/testing/ai-log.md) | How I've used and reviewed AI assistance |
+
+### Running the tests
+
+I'll add the actual commands for unit, integration and E2E tests, including one command to run the full suite, once they work.
+
+### Test overview (assignment 2)
+
+The table below will be updated with the actual test files as I write them.
+
+| Test file | Type | What is tested | What is mocked |
+| --- | --- | --- | --- |
+| Pending | Unit / Integration / E2E (VG) | Pending | Pending |
+
+For the VG tests I'll also explain here why I mock each network response instead of using the real API, and link to the results from three consecutive runs.
+
+### Bug fixes
+
+I've identified three possible bugs that I want to reproduce with tests before changing the code. See [bug reports](docs/testing/bug-report.md) for the current plan. I'll add the failing test, cause, fix and passing result here when verified, including the red and green CI runs for assignment 1.
+
+### Test results
+
+I'll add links to the E2E and CI runs here once I've run the tests.
+
+#### Screenshots
+
+Screenshots of the passing unit and integration test suites will be added directly here after running them.
+
+### AI-assisted work
+
+I've used ChatGPT to discuss the requirements, review the code and prepare the test plan and documentation. I've also used Codex to help restore the database environment. I want to write the tests myself and use AI to review them and suggest improvements. I'll add a concrete example of what I had to check or correct during the E2E work once I've done it. See [AI log](docs/testing/ai-log.md).
+
+### Reflection (assignment 2)
+
+I'll add my final reflection here (5–10 sentences) on when mocking is useful, when a real integration is more appropriate, and how I used and reviewed AI during testing. This is still pending.
+
 Created by Alexander Johansson.

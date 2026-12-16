@@ -85,6 +85,14 @@ npm --prefix client run verify
 
 The backend build checks TypeScript. Root lint includes `playwright.config.ts` and the TypeScript files under `__tests__/`. The frontend verification runs its type check, lint, and production build.
 
+## Continuous integration
+
+The [CI workflow](.github/workflows/ci.yml) runs on pull requests targeting `main` and pushes to `main`. Manual runs are available once the workflow is on the default branch. The Ubuntu job uses Node.js 24 and `npm ci` in both the root and `client`. It runs root lint, the backend build, frontend verification, and all six Playwright tests in headless Chromium.
+
+CI starts a temporary MySQL database with test-only credentials and loads the repository's schema and seed data. After Playwright finishes, the job uploads the HTML report and any failure screenshots and traces as `playwright-report`, with 14-day retention. The upload and database cleanup steps also run after a test failure. Cleanup removes the database volume.
+
+I wrote the workflow manually with guidance from ChatGPT and worked through what each step does. Codex reviewed the workflow and verified the checks separately in a local Ubuntu environment with Node.js 24. For runs on GitHub-hosted runners and downloadable reports, see the [GitHub Actions tab](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions).
+
 ## Testing and course assignments
 
 I'm using this project for both testing assignments. I'll start with assignment 1 and test the main user flows. Then I want to look closer at the logic, API calls and error handling and aim for VG in assignment 2.
@@ -95,7 +103,7 @@ The documentation below is in Swedish and will be updated as I work through the 
 | --- | --- |
 | [Assignment 1 – E2E](docs/testing/assignment-1.md) | Requirements and video plan |
 | [Assignment 2 – Unit and integration](docs/testing/assignment-2.md) | G/VG requirements and checklist |
-| [Test strategy](docs/testing/test-strategy.md) | Test coverage, environments and CI plans |
+| [Test strategy](docs/testing/test-strategy.md) | Test coverage, environments and CI verification |
 | [Bug reports](docs/testing/bug-report.md) | Bugs, fixes and test results |
 | [AI log](docs/testing/ai-log.md) | How I've used and reviewed AI assistance |
 

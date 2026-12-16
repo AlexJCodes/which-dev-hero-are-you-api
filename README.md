@@ -95,7 +95,7 @@ The documentation below is in Swedish and will be updated as I work through the 
 | --- | --- |
 | [Assignment 1 – E2E](docs/testing/assignment-1.md) | Requirements and video plan |
 | [Assignment 2 – Unit and integration](docs/testing/assignment-2.md) | G/VG requirements and checklist |
-| [Test strategy](docs/testing/test-strategy.md) | Planned tests, environments and CI |
+| [Test strategy](docs/testing/test-strategy.md) | Test coverage, environments and CI plans |
 | [Bug reports](docs/testing/bug-report.md) | Bugs, fixes and test results |
 | [AI log](docs/testing/ai-log.md) | How I've used and reviewed AI assistance |
 
@@ -110,7 +110,18 @@ Run the commands below from the repository root. Start the test database as desc
 | `npm run test:e2e:ui` | Open Playwright UI mode and choose a test to run. |
 | `npm run test:e2e:report` | Open the generated HTML report. |
 
-The first E2E test checks that the landing page shows the main heading, username field, and both buttons. The HTML report is saved in `playwright-report/`. Playwright saves failure screenshots and traces in `test-results/`. Both directories are Git-ignored. I'll add the unit and integration test commands once those suites are in place.
+The six E2E tests run against the local test API and seeded MySQL database. Each test opens its own page and sets up the data it needs.
+
+| Test file | What it checks |
+| --- | --- |
+| [Landing](__tests__/e2e/landing.spec.ts) | The heading, username field and both main actions are visible. |
+| [Explore Heroes](__tests__/e2e/explore.spec.ts) | All six named heroes are visible and Back returns to the landing page. |
+| [Quiz](__tests__/e2e/quiz.spec.ts) | Next question is disabled without a selected answer. The seven seeded answers for Elder Byte display the expected result and create a shareable link. |
+| [Result links](__tests__/e2e/result.spec.ts) | A new saved result link shows the expected name and hero. A missing submission returns HTTP 404, shows an error and offers a way back to the landing page. |
+
+The completed quiz gets its submission ID from the browser's POST response. The saved-link test gets its own ID from the API call that creates the result. Each test deletes its submission in a `finally` block, so cleanup also runs when an assertion fails.
+
+The HTML report is saved in `playwright-report/`. Playwright saves failure screenshots and traces in `test-results/`. Both directories are Git-ignored. I'll add the unit and integration test commands once those suites are in place.
 
 ### Test overview (assignment 2)
 
@@ -128,7 +139,7 @@ I've identified three possible bugs that I want to reproduce with tests before c
 
 ### Test results
 
-I ran the landing page smoke test locally in headless, headed and UI mode. I'll add links to CI runs once those are in place.
+On 16 December 2026, the simplified suite passed three consecutive headless Chromium runs with 6/6 tests each. The test database had the same submission IDs before and after each run. Two deliberate assertion failures also verified cleanup for the browser submission and the saved-link setup submission. The backend build, frontend verification and root lint passed.
 
 #### Screenshots
 
@@ -136,7 +147,9 @@ Screenshots of the passing unit and integration test suites will be added direct
 
 ### AI-assisted work
 
-I've used ChatGPT to discuss the requirements, review the code and prepare the test plan and documentation. I set up Playwright and wrote the first smoke test with guidance from ChatGPT. Codex reviewed the setup and found that the root lint command passed while skipping the Playwright files. We updated Biome so it includes them. See the [AI log](docs/testing/ai-log.md).
+I used ChatGPT to help me write and understand the E2E tests. Codex reviewed and refactored the six working tests, and all six still passed. I found the first refactor unnecessarily complex, so I rejected it and asked Codex to restore my original test structure. I chose to keep submission cleanup and a shared test API URL.
+
+The simplified suite passed all six tests in three consecutive runs. Codex also verified cleanup by deliberately failing an assertion in each test that creates a submission. See the [AI log](docs/testing/ai-log.md).
 
 ### Reflection (assignment 2)
 

@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'
 import { defineConfig, devices } from '@playwright/test'
+import { TEST_API_PORT, TEST_API_URL } from './__tests__/e2e/test-environment'
 
 const testEnvPath = join(__dirname, '.env.test')
 const testEnv = existsSync(testEnvPath) ? parseEnv(readFileSync(testEnvPath, 'utf8')) : {}
@@ -20,11 +21,11 @@ export default defineConfig({
 		{
 			name: 'Backend',
 			command: 'npm run build && node --env-file=.env.test dist/server.js',
-			url: 'http://localhost:3001/health',
+			url: `${TEST_API_URL}/health`,
 			reuseExistingServer: false,
 			timeout: 60_000,
 			env: {
-				PORT: '3001',
+				PORT: String(TEST_API_PORT),
 				DB_HOST: '127.0.0.1',
 				DB_PORT: '3307',
 				DB_NAME: 'dev_hero_test',
@@ -43,7 +44,7 @@ export default defineConfig({
 			reuseExistingServer: false,
 			timeout: 60_000,
 			env: {
-				VITE_API_BASE_URL: 'http://localhost:3001',
+				VITE_API_BASE_URL: TEST_API_URL,
 			},
 		},
 	],

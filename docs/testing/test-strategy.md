@@ -12,10 +12,12 @@ När jag tog upp projektet igen fungerade inte den gamla Aiven-databasen. Med hj
 | --- | --- | --- |
 | Development | `dev_hero_dev`, port 3306 | Lokal utveckling, API på 3000 |
 | Test | `dev_hero_test`, port 3307 | Automatiserade tester, API på 3001 |
-| CI | Tillfällig MySQL med samma schema och seed | GitHub Actions |
+| CI (planerad) | Tillfällig MySQL med samma schema och seed | GitHub Actions |
 | Production | `dev_hero_prod` på TiDB | Live via Vercel och Render |
 
-Jag vill kunna köra testerna utan att de påverkar den publicerade appen eller min utvecklingsdata. Playwright startar en separat frontend på port 5174 och sätter `VITE_API_BASE_URL` till test-API:t på port 3001. Jag startar testdatabasen med Docker Compose innan jag kör Playwright. Playwright väntar på att API:ts hälsokontroll bekräftar att databasen går att nå. Innan tester som skriver data körs kontrollerar jag att API och databas verkligen tillhör testmiljön. Testdata som skapas behöver städas bort utan att påverka andra miljöer. Inga produktionsuppgifter i CI.
+Jag startar testdatabasen med Docker Compose före Playwright. Playwright startar en separat frontend på port 5174 och ett lokalt API på port 3001. Frontendens `VITE_API_BASE_URL`, API:ts hälsokontroll och testernas API-anrop använder samma fasta localhost-adress. API:t ansluter till `dev_hero_test` på port 3307 och hälsokontrollen bekräftar att databasen går att nå.
+
+Varje test har en egen sida. Quizet väljer sju kända svar från seed-datan och hämtar resultatets ID från webbläsarens POST-svar. Testet för den sparade länken skapar ett eget resultat via API:t. Båda testerna raderar sina resultat i ett `finally`-block som körs även när en kontroll misslyckas. Testet för en ogiltig länk börjar vänta på API-svaret innan sidan öppnas och kontrollerar sedan svaret och sidan.
 
 ## Testfiler
 
@@ -25,14 +27,15 @@ __tests__/
 │   ├── landing.spec.ts
 │   ├── explore.spec.ts
 │   ├── quiz.spec.ts
-│   └── result.spec.ts
+│   ├── result.spec.ts
+│   └── test-environment.ts
 ├── integration/
 │   └── submissions.test.ts
 └── unit/
     └── calculateResult.test.ts
 ```
 
-Playwright letar efter `*.spec.ts` i `__tests__/e2e/`. Det första testet ligger i [landing.spec.ts](../../__tests__/e2e/landing.spec.ts). De övriga filerna är tomma tills jag skriver de planerade testerna. Biome kontrollerar TypeScript-filerna i alla tre mappar och `playwright.config.ts`.
+Playwright kör sex Chromium-tester från `*.spec.ts` i `__tests__/e2e/`. Biome kontrollerar TypeScript-filerna under `__tests__/` och `playwright.config.ts`.
 
 Jag delar upp testen med kommentarerna `Given`, `When` och `Then`. Det hjälper mig att se vilka förutsättningar jag behöver, vilken handling jag testar och vad jag förväntar mig efteråt.
 
@@ -42,18 +45,20 @@ Jag delar upp testen med kommentarerna `Given`, `When` och `Then`. Det hjälper 
 
 ## Inlämning 1 – E2E med Playwright
 
-Jag har börjat med ett smoke test för startsidan. Följande testfall är fortfarande planerade.
+De här testfallen körs mot det lokala API:t och testdatabasen med `npm run test:e2e`.
 
 | ID | Testfall | Förväntat resultat |
 | --- | --- | --- |
-| E2E-01 | Slutför quiz med namn och kända svar | Rätt namn och hjälte visas, och en resultatlänk skapas. |
-| E2E-02 | Försök gå vidare utan att välja svar | Next question är inaktiverad och frågan ändras inte. |
-| E2E-03 | Öppna sparad resultatlänk | Samma namn och hjälte visas när länken öppnas eller laddas om. |
-| E2E-04 | Explore Heroes och tillbaka | Sex hjältar visas och användaren kan gå tillbaka. |
-| E2E-05 | Öppna en ogiltig resultatlänk | Result not found visas och Back to start fungerar. |
-| E2E-06 | Upprepade klick medan resultatet sparas | Knappen inaktiveras under inskicket, bara ett POST-anrop skickas och rätt resultat visas. |
+| Smoke | Öppna startsidan | Rubriken, namnfältet och knapparna Start Quiz och Explore heroes visas. |
+| E2E-01 | Slutför quiz för Alex med kända svar | Alex, Elder Byte, undertiteln och knappen Copy result link visas. Adressen får en `submission`-parameter. |
+| E2E-02 | Öppna quizet utan att välja svar | Första frågan visas och Next question är inaktiverad. |
+| E2E-03 | Öppna sparad resultatlänk | Alex, Elder Byte och The Wise Refactor Master visas. |
+| E2E-04 | Explore Heroes och tillbaka | Sex namngivna hjältar visas och Back öppnar startsidan. |
+| E2E-05 | Öppna en ogiltig resultatlänk | API:t svarar med HTTP 404, Result not found visas och Back to start leder till startsidan. |
 
-De fem första testerna tänker jag köra mot ett riktigt API och vår testdatabas. I E2E-06 vill jag hålla kvar POST-anropet tillfälligt med Playwright för att kunna reproducera [BUG-01](bug-report.md). Anropet släpps sedan vidare till det riktiga test-API:t. Jag vill kontrollera både knappens tillstånd och antal anrop, inte bara att ett resultat visas. Använd en kontrollerad signal i stället för en fast väntetid och se till att anropet alltid släpps även om testet misslyckas.
+Den 16 december 2026 gav tre körningar i rad med `npm run test:e2e` 6/6 godkända tester vardera. Databasen hade samma submission-ID:n före och efter varje körning. Det gällde även när Codex framkallade ett misslyckande i vart och ett av de två tester som skapar resultat.
+
+E2E-06 är planerat för [BUG-01](bug-report.md) och ska undersöka upprepade klick medan resultatet sparas. Jag vill hålla kvar POST-anropet tillfälligt med Playwright och sedan släppa det vidare till test-API:t. Testet ska kontrollera knappens tillstånd, antalet POST-anrop och resultatet. Jag vill använda en signal för att styra när anropet släpps och se till att det släpps även om testet misslyckas.
 
 Om buggen inte går att reproducera väljer jag en annan bugg. Uppgiften tillåter också en avsiktligt införd bugg, men i så fall behöver jag vara tydlig med det.
 
@@ -62,7 +67,7 @@ Om buggen inte går att reproducera väljer jag en annan bugg. Uppgiften tillåt
 Jag vill använda Biome för linting och GitHub Actions för automatiska kontroller. Det jag tycker är intressant är att kunna visa hur ett test faktiskt hindrar trasig kod från att komma ut i produktion.
 
 1. Rätta problemet med Biome som upptäcktes i PR #42 utan att ändra applikationslogiken.
-2. Installera Playwright och skriv de fem första E2E-testerna.
+2. Installera Playwright och skriv ett smoke test samt fem användarflödestester.
 3. Skapa `.github/workflows/ci.yml`. Kör lint, build och E2E med Chromium på Ubuntu vid PR mot `main` och push till `main`. Installera med `npm ci` och starta en separat testdatabas från schema och seed. Spara Playwright-rapport vid fel.
 4. Få en grön körning på `main` innan jag aktiverar branch protection. Kräv PR och gröna CI-kontroller utan admin-bypass. Eftersom det är ett individuellt projekt vill jag inte kräva en extra mänsklig reviewer.
 5. Skapa en PR för BUG-01 med ett test som blir rött. Kontrollera att det faktiskt är testet som misslyckas och att GitHub blockerar merge. Spara bevis och länkar.

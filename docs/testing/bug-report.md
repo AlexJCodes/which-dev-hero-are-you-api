@@ -4,24 +4,36 @@ När jag gick igenom den befintliga koden med hjälp av AI hittade vi tre möjli
 
 ## BUG-01 – Flera quizresultat vid långsamt API (inl 1)
 
-Status: Misstänkt bugg, ännu inte testad.
+**Status:** Reproducerad, ännu inte åtgärdad.
 
-**Problem:** När man klickar på Reveal my hero och API:t svarar långsamt verkar det som att man kan klicka igen. Det kan i så fall skapa flera submissions för samma quiz.
+**Problem:** När användaren dubbelklickar på Reveal my hero medan API-anropet pågår skickas två POST-anrop till `/submissions`. Det kan resultera i flera sparade resultat för samma quiz.
 
 **Kod:** `client/src/pages/quizPage.ts` och `client/src/app.ts`.
 
-**Så vill jag testa:** Jag slutför quizet mot testdatabasen, håller POST-anropet väntande och försöker skicka igen. Jag kontrollerar att knappen blir inaktiverad och att bara ett anrop skickas. Testfall: E2E-06.
+**Regressionstest:** `__tests__/e2e/quiz.spec.ts`
 
-**Möjlig lösning:** Ett pending-state som inaktiverar knappen under inskicket och förhindrar dubbla anrop. Jag behöver också kontrollera att användaren kan försöka igen om inskicket misslyckas.
+`should prevent duplicate submissions when double-clicking reveal my hero`
+
+Jag slutför quizet mot testdatabasen och använder Playwrights `page.route()` för att hålla POST-anropen väntande. Därefter dubbelklickar jag på Reveal my hero och kontrollerar att endast ett POST-anrop skickas och att rätt hjälte visas.
+
+Jag använder riktiga API-anrop och ingen fast väntetid.
+
+**Förväntat resultat:** Ett POST-anrop.
+
+**Faktiskt resultat:** Två POST-anrop.
+
+**Möjlig lösning:** Ett pending-state som förhindrar dubbla anrop medan resultatet sparas. Jag behöver även kontrollera att användaren kan försöka igen om inskicket misslyckas.
 
 | Moment | Utfall/länk |
 | --- | --- |
-| Reproduktion och rött test lokalt | Återstår |
+| Reproduktion och rött test lokalt | 3 av 3 körningar misslyckades som förväntat |
 | Commit och röd CI | Återstår |
 | Blockerad merge | Återstår |
 | Orsak och kodfix | Återstår |
 | Grönt test lokalt och i CI | Återstår |
 | PR och merge | Återstår |
+
+Buggen fanns i den befintliga applikationen och har inte introducerats avsiktligt för uppgiften.
 
 ## BUG-02 – Blanksteg som användarnamn (inl 2)
 
@@ -45,6 +57,12 @@ Rött test, orsak, fix, grönt test och PR: fylls i efter testning.
 
 ## Övrigt – Biome
 
+**Status:** Åtgärdat.
+
 I [PR #42](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/42) upptäckte Codex ett problem med Biome. `npm run lint` i roten gick inte igenom på grund av de nästlade konfigurationerna. Backendens lint direkt mot `src` och frontendens verifiering rapporterades fungera.
 
-Detta vill jag rätta innan jag sätter upp CI. Jag räknar det som ett problem med utvecklingsverktygen och inte som den bugg som ska visas med E2E i uppgift 1.
+Problemet åtgärdades i [PR #44](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/44) genom att sätta `root: false` i frontendens Biome-konfiguration.
+
+Lint fungerar nu både lokalt och i vår CI-pipeline, som implementerades i [PR #47](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/47).
+
+Jag räknar detta som ett problem med utvecklingsverktygen och inte som den bugg som ska visas med E2E i uppgift 1.

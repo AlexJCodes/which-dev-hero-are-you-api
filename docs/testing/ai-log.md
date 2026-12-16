@@ -2,7 +2,7 @@
 
 Jag vill framför allt använda den här kursen för att lära mig att skriva och förstå tester själv. Samtidigt tycker jag det är intressant att undersöka vilka delar AI kan hjälpa mig med och vad jag behöver kontrollera på egen hand.
 
-Tanken är att jag själv bestämmer vad som ska testas och vilket resultat jag förväntar mig. AI kan sedan hjälpa till att granska testet, föreslå gränsfall och hjälpa mig förstå felmeddelanden. Jag vill även använda Codex för att sätta upp CI, men själv förstå och kontrollera vad som händer när det körs.
+Tanken är att jag själv bestämmer vad som ska testas och vilket resultat jag förväntar mig. AI kan sedan hjälpa till att granska testet, föreslå gränsfall och hjälpa mig förstå felmeddelanden.
 
 ## Det jag gjort hittills
 
@@ -14,6 +14,7 @@ Tanken är att jag själv bestämmer vad som ska testas och vilket resultat jag 
 | Playwright och första smoke testet | Jag använde ChatGPT som stöd när jag installerade och konfigurerade Playwright och skrev [testet för startsidan](../../__tests__/e2e/landing.spec.ts). | Jag gjorde installationen själv och körde testet lokalt i headless, headed och UI-läge. |
 | Granskning av Playwright | Codex gick igenom testmiljön, konfigurationen och smoke testet. Granskningen visade att Biome hoppade över testfilerna och att ett exporterat `DB_PASSWORD` kunde gå före lösenordet i `.env.test`. Codex uppdaterade konfigurationen och dokumentationen och körde testet i headless Chromium. | Jag kan jämföra ändringarna med min egen körning och gå igenom hur test-API:t och testdatabasen väljs. |
 | Granskning av de sex E2E-testerna | Jag använde ChatGPT som stöd för att skriva och förstå E2E-testerna. Codex granskade sedan de sex fungerande testerna och gjorde en refaktorering. | Alla tester gick igenom. Jag tyckte att den första versionen var onödigt komplicerad, så jag valde bort den och bad Codex återställa min ursprungliga teststruktur. Jag valde att behålla rensningen av sparade resultat och en gemensam adress för test-API:t. Den förenklade versionen gav 6/6 godkända tester tre gånger i rad. Codex verifierade också rensningen vid två avsiktliga testfel, ett i varje test som sparar ett resultat. |
+| CI med GitHub Actions | Jag skrev [workflowet](../../.github/workflows/ci.yml) själv med vägledning från ChatGPT och gick igenom vad varje steg gör. Codex granskade workflowet och verifierade kommandona lokalt i en separat Ubuntu-miljö med Node.js 24. | Jag godkände tre ändringar efter granskningen. Codex stängde av sparade checkout-uppgifter, låste actions till verifierade commit-SHA:n och gjorde saknade rapportfiler synliga som en varning. Resultaten från GitHubs runners visas i [GitHub Actions](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions). |
 
 ## Det jag vill undersöka
 

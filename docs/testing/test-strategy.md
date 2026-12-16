@@ -12,7 +12,7 @@ När jag tog upp projektet igen fungerade inte den gamla Aiven-databasen. Med hj
 | --- | --- | --- |
 | Development | `dev_hero_dev`, port 3306 | Lokal utveckling, API på 3000 |
 | Test | `dev_hero_test`, port 3307 | Automatiserade tester, API på 3001 |
-| CI (planerad) | Tillfällig MySQL med samma schema och seed | GitHub Actions |
+| CI | Tillfällig MySQL med samma schema och seed | GitHub Actions |
 | Production | `dev_hero_prod` på TiDB | Live via Vercel och Render |
 
 Jag startar testdatabasen med Docker Compose före Playwright. Playwright startar en separat frontend på port 5174 och ett lokalt API på port 3001. Frontendens `VITE_API_BASE_URL`, API:ts hälsokontroll och testernas API-anrop använder samma fasta localhost-adress. API:t ansluter till `dev_hero_test` på port 3307 och hälsokontrollen bekräftar att databasen går att nå.
@@ -68,11 +68,13 @@ Jag vill använda Biome för linting och GitHub Actions för automatiska kontrol
 
 1. Rätta problemet med Biome som upptäcktes i PR #42 utan att ändra applikationslogiken.
 2. Installera Playwright och skriv ett smoke test samt fem användarflödestester.
-3. Skapa `.github/workflows/ci.yml`. Kör lint, build och E2E med Chromium på Ubuntu vid PR mot `main` och push till `main`. Installera med `npm ci` och starta en separat testdatabas från schema och seed. Spara Playwright-rapport vid fel.
+3. Jag skrev `.github/workflows/ci.yml` själv med stöd från ChatGPT. Workflowet kör lint, backendbygge, frontendverifiering och sex Chromium-tester på Ubuntu med Node.js 24 vid PR mot `main` och push till `main`. Jobbet väntar på att den tillfälliga MySQL-databasen är seedad och redo. Rapporten laddas upp när den finns, även vid testfel, och databasvolymen tas bort med `docker compose down -v`.
 4. Få en grön körning på `main` innan jag aktiverar branch protection. Kräv PR och gröna CI-kontroller utan admin-bypass. Eftersom det är ett individuellt projekt vill jag inte kräva en extra mänsklig reviewer.
 5. Skapa en PR för BUG-01 med ett test som blir rött. Kontrollera att det faktiskt är testet som misslyckas och att GitHub blockerar merge. Spara bevis och länkar.
 6. Rätta applikationskoden utan att ändra testets förväntade beteende. Kör lokalt och i CI igen. Merga först när kontrollerna passerar.
 7. Bygg vidare på samma CI i inlämning 2.
+
+Codex granskade workflowet och verifierade kommandona lokalt i en separat Ubuntu-miljö med Node.js 24. Alla sex tester passerade. En körning med en avsiktligt kort timeout gav felkod och skapade en HTML-rapport, en skärmbild och en trace. Codex kontrollerade även att den tillfälliga databasvolymen togs bort. Körningar på GitHubs runners och deras rapporter visas i [GitHub Actions](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions).
 
 Jag vill använda tydliga testnamn och selectors som utgår från vad användaren ser. Undviker fasta väntetider och att försvaga assertions eller skippa tester för att få en grön körning. En grön CI betyder att de kontroller jag faktiskt lagt in passerar, inte att appen är helt buggfri.
 

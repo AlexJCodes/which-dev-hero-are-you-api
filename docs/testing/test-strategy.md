@@ -17,7 +17,7 @@ När jag tog upp projektet igen fungerade inte den gamla Aiven-databasen. Med hj
 
 Jag startar testdatabasen med Docker Compose före Playwright. Playwright startar en separat frontend på port 5174 och ett lokalt API på port 3001. Frontendens `VITE_API_BASE_URL`, API:ts hälsokontroll och testernas API-anrop använder samma fasta localhost-adress. API:t ansluter till `dev_hero_test` på port 3307 och hälsokontrollen bekräftar att databasen går att nå.
 
-Varje test har en egen sida. Quizet väljer sju kända svar från seed-datan och hämtar resultatets ID från webbläsarens POST-svar. Testet för den sparade länken skapar ett eget resultat via API:t. Båda testerna raderar sina resultat i ett `finally`-block som körs även när en kontroll misslyckas. Testet för en ogiltig länk börjar vänta på API-svaret innan sidan öppnas och kontrollerar sedan svaret och sidan.
+Varje test har en egen sida. Testerna som slutför quizet väljer sju kända svar från seed-datan och hämtar resultatens ID:n från webbläsarens POST-svar. Testet för den sparade länken skapar ett eget resultat via API:t. Testerna raderar de sparade resultaten i `finally`-block som körs även när en kontroll misslyckas. Testet för en ogiltig länk börjar vänta på API-svaret innan sidan öppnas och kontrollerar sedan svaret och sidan.
 
 ## Testfiler
 
@@ -35,7 +35,7 @@ __tests__/
     └── calculateResult.test.ts
 ```
 
-Playwright kör sex Chromium-tester från `*.spec.ts` i `__tests__/e2e/`. Biome kontrollerar TypeScript-filerna under `__tests__/` och `playwright.config.ts`.
+Playwright kör sju Chromium-tester från `*.spec.ts` i `__tests__/e2e/`. Biome kontrollerar TypeScript-filerna under `__tests__/` och `playwright.config.ts`.
 
 Jag delar upp testen med kommentarerna `Given`, `When` och `Then`. Det hjälper mig att se vilka förutsättningar jag behöver, vilken handling jag testar och vad jag förväntar mig efteråt.
 
@@ -55,26 +55,27 @@ De här testfallen körs mot det lokala API:t och testdatabasen med `npm run tes
 | E2E-03 | Öppna sparad resultatlänk | Alex, Elder Byte och The Wise Refactor Master visas. |
 | E2E-04 | Explore Heroes och tillbaka | Sex namngivna hjältar visas och Back öppnar startsidan. |
 | E2E-05 | Öppna en ogiltig resultatlänk | API:t svarar med HTTP 404, Result not found visas och Back to start leder till startsidan. |
+| E2E-06 | Dubbelklicka på Reveal my hero medan inskicket väntar | Ett POST-anrop skickas till `/submissions` och Elder Byte visas. |
 
 Den 16 december 2026 gav tre körningar i rad med `npm run test:e2e` 6/6 godkända tester vardera. Databasen hade samma submission-ID:n före och efter varje körning. Det gällde även när Codex framkallade ett misslyckande i vart och ett av de två tester som skapar resultat.
 
-E2E-06 är planerat för [BUG-01](bug-report.md) och ska undersöka upprepade klick medan resultatet sparas. Jag vill hålla kvar POST-anropet tillfälligt med Playwright och sedan släppa det vidare till test-API:t. Testet ska kontrollera knappens tillstånd, antalet POST-anrop och resultatet. Jag vill använda en signal för att styra när anropet släpps och se till att det släpps även om testet misslyckas.
-
-Om buggen inte går att reproducera väljer jag en annan bugg. Uppgiften tillåter också en avsiktligt införd bugg, men i så fall behöver jag vara tydlig med det.
+I E2E-06 använder jag `page.route()` för att hålla POST-anropen väntande tills dubbelklicket är klart. Sedan släpper jag dem vidare till det riktiga test-API:t och kontrollerar resultatet och antalet POST-anrop. I testets `finally` släpper jag anropen även om en kontroll misslyckas och raderar resultaten från de lyckade POST-svaren. [BUG-01](bug-report.md#bug-01--flera-quizresultat-vid-långsamt-api-inl-1)
 
 ## CI och kvalitetssäkring
 
-Jag vill använda Biome för linting och GitHub Actions för automatiska kontroller. Det jag tycker är intressant är att kunna visa hur ett test faktiskt hindrar trasig kod från att komma ut i produktion.
+Jag använder Biome för att få snabb återkoppling på lintfel i koden och GitHub Actions för att köra samma kontroller vid varje PR. Med branch protection blev det tydligt hur ett misslyckat test kan stoppa en merge till `main`.
 
-1. Rätta problemet med Biome som upptäcktes i PR #42 utan att ändra applikationslogiken.
-2. Installera Playwright och skriv ett smoke test samt fem användarflödestester.
-3. Jag skrev `.github/workflows/ci.yml` själv med stöd från ChatGPT. Workflowet kör lint, backendbygge, frontendverifiering och sex Chromium-tester på Ubuntu med Node.js 24 vid PR mot `main` och push till `main`. Jobbet väntar på att den tillfälliga MySQL-databasen är seedad och redo. Rapporten laddas upp när den finns, även vid testfel, och databasvolymen tas bort med `docker compose down -v`.
-4. Få en grön körning på `main` innan jag aktiverar branch protection. Kräv PR och gröna CI-kontroller utan admin-bypass. Eftersom det är ett individuellt projekt vill jag inte kräva en extra mänsklig reviewer.
-5. Skapa en PR för BUG-01 med ett test som blir rött. Kontrollera att det faktiskt är testet som misslyckas och att GitHub blockerar merge. Spara bevis och länkar.
-6. Rätta applikationskoden utan att ändra testets förväntade beteende. Kör lokalt och i CI igen. Merga först när kontrollerna passerar.
+1. Biome-problemet som upptäcktes i PR #42 rättades i [PR #44](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/44).
+2. Jag satte upp Playwright med ett smoke test och fem användarflödestester. Regressionstestet för BUG-01 blev det sjunde testet.
+3. Jag skrev `.github/workflows/ci.yml` själv med stöd från ChatGPT. Workflowet kör lint, backendbygge, frontendverifiering och sju Chromium-tester på Ubuntu med Node.js 24 vid PR mot `main` och push till `main`. Jobbet väntar på att den tillfälliga MySQL-databasen är seedad och redo. Rapporten laddas upp när den finns, även vid testfel, och databasvolymen tas bort med `docker compose down -v`.
+4. Branch protection kräver PR och godkänd `Quality checks` för `main`. Eftersom det är ett individuellt projekt krävs ingen extra granskare.
+5. BUG-01 reproducerades i tre lokala körningar i rad. CI på `4873d1c` gav 6 godkända och 1 misslyckat test. Branch protection blockerade merge. [Röd CI](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49897909652)
+6. Frontendfixen i `8204a17` gav 7 godkända tester på 6,7 sekunder i CI med samma regressionstest. Båda CI-körningarna laddade upp Playwright-rapporten och tog bort testdatabasens volym. [Grön CI](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/50039356191) · [PR #48](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/48)
 7. Bygg vidare på samma CI i inlämning 2.
 
-Codex granskade workflowet och verifierade kommandona lokalt i en separat Ubuntu-miljö med Node.js 24. Alla sex tester passerade. En körning med en avsiktligt kort timeout gav felkod och skapade en HTML-rapport, en skärmbild och en trace. Codex kontrollerade även att den tillfälliga databasvolymen togs bort. Körningar på GitHubs runners och deras rapporter visas i [GitHub Actions](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions).
+De två första CI-försöken för BUG-01 stannade när Docker Hub svarade HTTP 429 vid hämtningen av MySQL-imagen. Därför använder CI Amazon ECR Public via `MYSQL_IMAGE`, satt till `public.ecr.aws/docker/library/mysql:8.4`. Då kunde testdatabasen starta med MySQL 8.4. Lokalt är `mysql:8.4` fortfarande standard. [CI-försöken](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49896381720) · [Commit 4873d1c](https://github.com/AlexJCodes/which-dev-hero-are-you-api/commit/4873d1c)
+
+Innan regressionstestet lades till granskade Codex workflowet och verifierade kommandona lokalt i en separat Ubuntu-miljö med Node.js 24. Alla sex tester passerade. En körning med en avsiktligt kort timeout gav felkod och skapade en HTML-rapport, en skärmbild och en trace. Codex kontrollerade även att den tillfälliga databasvolymen togs bort. Körningar på GitHubs runners och deras rapporter visas i [GitHub Actions](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions).
 
 Jag vill använda tydliga testnamn och selectors som utgår från vad användaren ser. Undviker fasta väntetider och att försvaga assertions eller skippa tester för att få en grön körning. En grön CI betyder att de kontroller jag faktiskt lagt in passerar, inte att appen är helt buggfri.
 

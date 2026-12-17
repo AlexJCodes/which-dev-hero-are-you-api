@@ -4,9 +4,11 @@ När jag gick igenom den befintliga koden med hjälp av AI hittade vi tre möjli
 
 ## BUG-01 – Flera quizresultat vid långsamt API (inl 1)
 
-**Status:** Reproducerad, ännu inte åtgärdad.
+**Status:** Reproducerad och åtgärdad i PR #48. Fixen verifierades i CI.
 
-**Problem:** När användaren dubbelklickar på Reveal my hero medan API-anropet pågår skickas två POST-anrop till `/submissions`. Det kan resultera i flera sparade resultat för samma quiz.
+**Problem:** Före fixen skickades två POST-anrop till `/submissions` när användaren dubbelklickade på Reveal my hero medan API-anropet pågick. Det kunde resultera i flera sparade resultat för samma quiz.
+
+Varje sparat resultat får ett eget ID. Ett dubbelklick kan därför ge onödiga databasposter och olika delningslänkar för samma omgång.
 
 **Kod:** `client/src/pages/quizPage.ts` och `client/src/app.ts`.
 
@@ -14,26 +16,36 @@ När jag gick igenom den befintliga koden med hjälp av AI hittade vi tre möjli
 
 `should prevent duplicate submissions when double-clicking reveal my hero`
 
-Jag slutför quizet mot testdatabasen och använder Playwrights `page.route()` för att hålla POST-anropen väntande. Därefter dubbelklickar jag på Reveal my hero och kontrollerar att endast ett POST-anrop skickas och att rätt hjälte visas.
+Jag slutför quizet mot testdatabasen och låter Playwrights `page.route()` hålla POST-anropen väntande medan jag dubbelklickar på Reveal my hero. Sedan släpper jag anropen vidare och kontrollerar att endast ett POST-anrop skickades och att rätt hjälte visas.
 
 Jag använder riktiga API-anrop och ingen fast väntetid.
 
 **Förväntat resultat:** Ett POST-anrop.
 
-**Faktiskt resultat:** Två POST-anrop.
+**Resultat före fixen:** Två POST-anrop.
 
-**Möjlig lösning:** Ett pending-state som förhindrar dubbla anrop medan resultatet sparas. Jag behöver även kontrollera att användaren kan försöka igen om inskicket misslyckas.
+**Orsak:** Applikationen saknade ett tillstånd som kontrollerade om ett inskick redan pågick. Eftersom `await` inte förhindrar att funktionen anropas igen kunde flera POST-anrop skickas samtidigt.
+
+**Lösning:** Jag implementerade ett pending-state med `isSubmitting` och en guard clause i `client/src/app.ts`. När ett inskick pågår avslutas efterföljande funktionsanrop innan ett nytt API-anrop kan skickas. Tillståndet återställs i ett `finally`-block.
+
+Jag sätter `isSubmitting` till `true` före anropet till API:t. `finally` återställer värdet till `false` både när inskicket lyckas och när det misslyckas.
+
+Regressionstestet ändrades inte efter att buggen hade reproducerats.
+
+**Begränsning:** Lösningen skyddar mot upprepade inskick inom samma quizvy. Den gör inte API:t idempotent och inaktiverar inte knappen visuellt.
+
+Med idempotens i backend skulle upprepade anrop för samma inskick kunna ge tillbaka det sparade resultatet, till exempel med en idempotensnyckel. I dag kan två giltiga POST-anrop som når API:t skapa varsin post. Jag skulle också kunna inaktivera knappen och visa en laddningsindikator medan resultatet sparas, så att användaren ser att klicket registrerades.
 
 | Moment | Utfall/länk |
 | --- | --- |
-| Reproduktion och rött test lokalt | 3 av 3 körningar misslyckades som förväntat |
-| Commit och röd CI | Återstår |
-| Blockerad merge | Återstår |
-| Orsak och kodfix | Återstår |
-| Grönt test lokalt och i CI | Återstår |
-| PR och merge | Återstår |
+| Reproduktion och rött test lokalt | 3 av 3 körningar misslyckades |
+| Commit och röd CI | `4873d1c` · [Röd CI – 6 passed, 1 failed](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49897909652) |
+| Blockerad merge | Verifierad genom branch protection |
+| Orsak och kodfix | [Commit 8204a17](https://github.com/AlexJCodes/which-dev-hero-are-you-api/commit/8204a17b81c4c69e0457d7706772eaa6ea50c667) |
+| Grönt test i CI | [Grön CI – 7 passed på 6,7 sekunder](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/50039356191) |
+| PR och merge | [PR #48](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/48) – inväntar merge |
 
-Buggen fanns i den befintliga applikationen och har inte introducerats avsiktligt för uppgiften.
+**Övrig lärdom:** De två första CI-försöken misslyckades på grund av att Docker Hub returnerade HTTP 429. Båda försöken stannade när MySQL-imagen skulle hämtas, innan E2E-testerna kördes. Genom att använda Amazon ECR Public som alternativt image registry i CI kunde testmiljön startas och regressionstestet köras. [CI-försöken](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49896381720)
 
 ## BUG-02 – Blanksteg som användarnamn (inl 2)
 

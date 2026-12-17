@@ -87,15 +87,17 @@ The backend build checks TypeScript. Root lint includes `playwright.config.ts` a
 
 ## Continuous integration
 
-The [CI workflow](.github/workflows/ci.yml) runs on pull requests targeting `main` and pushes to `main`. Manual runs are available once the workflow is on the default branch. The Ubuntu job uses Node.js 24 and `npm ci` in both the root and `client`. It runs root lint, the backend build, frontend verification, and all six Playwright tests in headless Chromium.
+The [CI workflow](.github/workflows/ci.yml) runs on pull requests targeting `main` and pushes to `main`. Manual runs are available once the workflow is on the default branch. The Ubuntu job uses Node.js 24 and `npm ci` in both the root and `client`. It runs root lint, the backend build, frontend verification, and all seven Playwright tests in headless Chromium.
 
 CI starts a temporary MySQL database with test-only credentials and loads the repository's schema and seed data. After Playwright finishes, the job uploads the HTML report and any failure screenshots and traces as `playwright-report`, with 14-day retention. The upload and database cleanup steps also run after a test failure. Cleanup removes the database volume.
+
+After Docker Hub returned HTTP 429 on the first two attempts, I set `MYSQL_IMAGE` in CI to pull MySQL 8.4 from Amazon ECR Public. The default image for local Compose runs is still `mysql:8.4`. [Failed attempts](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49896381720) · [Registry change](https://github.com/AlexJCodes/which-dev-hero-are-you-api/commit/4873d1c)
 
 I wrote the workflow manually with guidance from ChatGPT and worked through what each step does. Codex reviewed the workflow and verified the checks separately in a local Ubuntu environment with Node.js 24. For runs on GitHub-hosted runners and downloadable reports, see the [GitHub Actions tab](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions).
 
 ## Testing and course assignments
 
-I'm using this project for both testing assignments. I'll start with assignment 1 and test the main user flows. Then I want to look closer at the logic, API calls and error handling and aim for VG in assignment 2.
+I'm using this project for both testing assignments. For assignment 1, I tested the main user flows in Chromium. Then I want to look closer at the logic, API calls and error handling and aim for VG in assignment 2.
 
 The documentation below is in Swedish and will be updated as I work through the assignments.
 
@@ -118,16 +120,16 @@ Run the commands below from the repository root. Start the test database as desc
 | `npm run test:e2e:ui` | Open Playwright UI mode and choose a test to run. |
 | `npm run test:e2e:report` | Open the generated HTML report. |
 
-The six E2E tests run against the local test API and seeded MySQL database. Each test opens its own page and sets up the data it needs.
+The seven E2E tests run against the local test API and seeded MySQL database. Each test opens its own page and sets up the data it needs. I chose Playwright because I can follow the same steps a user takes in Chromium and check what the page shows and which requests the browser sends. Biome catches lint issues in the TypeScript code, and GitHub Actions runs the same checks on each PR so GitHub can block a merge when a required check fails.
 
 | Test file | What it checks |
 | --- | --- |
 | [Landing](__tests__/e2e/landing.spec.ts) | The heading, username field and both main actions are visible. |
 | [Explore Heroes](__tests__/e2e/explore.spec.ts) | All six named heroes are visible and Back returns to the landing page. |
-| [Quiz](__tests__/e2e/quiz.spec.ts) | Next question is disabled without a selected answer. The seven seeded answers for Elder Byte display the expected result and create a shareable link. |
+| [Quiz](__tests__/e2e/quiz.spec.ts) | Next question is disabled without a selected answer. The seven seeded answers for Elder Byte display the expected result and create a shareable link. Double-clicking Reveal my hero sends one POST and displays Elder Byte. |
 | [Result links](__tests__/e2e/result.spec.ts) | A new saved result link shows the expected name and hero. A missing submission returns HTTP 404, shows an error and offers a way back to the landing page. |
 
-The completed quiz gets its submission ID from the browser's POST response. The saved-link test gets its own ID from the API call that creates the result. Each test deletes its submission in a `finally` block, so cleanup also runs when an assertion fails.
+The quiz tests get submission IDs from the browser's POST responses. The saved-link test gets its own ID from the API call that creates the result. These tests delete their saved results in `finally` blocks, so cleanup also runs when an assertion fails.
 
 The HTML report is saved in `playwright-report/`. Playwright saves failure screenshots and traces in `test-results/`. Both directories are Git-ignored. I'll add the unit and integration test commands once those suites are in place.
 
@@ -143,11 +145,13 @@ For the VG tests I'll also explain here why I mock each network response instead
 
 ### Bug fixes
 
-I've identified three possible bugs that I want to reproduce with tests before changing the code. See [bug reports](docs/testing/bug-report.md) for the current plan. I'll add the failing test, cause, fix and passing result here when verified, including the red and green CI runs for assignment 1.
+I reproduced BUG-01 by double-clicking Reveal my hero while the first POST was pending. The submit handler could run again while it was waiting for the API, creating another saved result with a different ID. The fix sets `isSubmitting` before the API call, returns early if a submission is already pending, and resets the flag in `finally` after success or failure. The regression test stayed unchanged between the red and green runs. [BUG-01 report](docs/testing/bug-report.md#bug-01--flera-quizresultat-vid-långsamt-api-inl-1) · [PR #48](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/48)
 
 ### Test results
 
 On 16 December 2026, the simplified suite passed three consecutive headless Chromium runs with 6/6 tests each. The test database had the same submission IDs before and after each run. Two deliberate assertion failures also verified cleanup for the browser submission and the saved-link setup submission. The backend build, frontend verification and root lint passed.
+
+With the regression test added, BUG-01 reproduced in three consecutive local runs. CI on `4873d1c` reported 6 passed and 1 failed, and branch protection blocked merging. After the fix in `8204a17`, CI reported 7 passed in 6.7 seconds. Both runs uploaded the Playwright report and removed the temporary test database volume. [Red CI](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49897909652) · [Green CI](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/50039356191)
 
 #### Screenshots
 

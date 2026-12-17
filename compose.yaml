@@ -2,7 +2,7 @@ name: which-dev-hero-dev
 
 services:
   mysql:
-    image: mysql:8.4
+    image: "${MYSQL_IMAGE:-mysql:8.4}"
     environment:
       MYSQL_DATABASE: ${DB_NAME:?Set DB_NAME in the environment file}
       MYSQL_USER: ${DB_USER:?Set DB_USER in the environment file}

@@ -89,3 +89,84 @@ test('should complete the quiz and display the correct hero', async ({ page, req
 		}
 	}
 })
+
+// Test to ensure that double-clicking the "Reveal my hero" button does not create duplicate submissions
+test('should prevent duplicate submissions when double-clicking reveal my hero', async ({
+	page,
+	request,
+}) => {
+	// Given
+	await page.goto('/')
+
+	const answers = [
+		'Pause and understand the root cause first.',
+		'Useful, but verify everything.',
+		'Study it until wisdom appears.',
+		'Quiet room, tea, and clean thoughts.',
+		'Break it into small logical pieces.',
+		'Guide them patiently.',
+		'Unnecessary complexity.',
+	]
+
+	const submissionRequests: Request[] = []
+
+	page.on('request', (submissionRequest) => {
+		if (submissionRequest.method() === 'POST' && submissionRequest.url() === submissionsUrl) {
+			submissionRequests.push(submissionRequest)
+		}
+	})
+
+	let releaseSubmissions: () => void = () => undefined
+
+	const pendingSubmission = new Promise<void>((resolve) => {
+		releaseSubmissions = resolve
+	})
+
+	await page.route(submissionsUrl, async (route) => {
+		if (route.request().method() === 'POST') {
+			await pendingSubmission
+		}
+
+		await route.continue()
+	})
+
+	try {
+		await page.getByPlaceholder('Anonymous Dev').fill('Alex')
+		await page.getByRole('button', { name: 'Start Quiz' }).click()
+
+		for (const [index, answer] of answers.entries()) {
+			await page.getByRole('button', { name: answer }).click()
+
+			if (index < answers.length - 1) {
+				await page.getByRole('button', { name: 'Next question' }).click()
+			}
+		}
+
+		// When
+		const revealButton = page.getByRole('button', {
+			name: 'Reveal my hero',
+		})
+
+		await revealButton.dblclick()
+
+		releaseSubmissions()
+
+		// Then
+		await expect(page.getByRole('heading', { name: 'Elder Byte', level: 1 })).toBeVisible()
+
+		expect(submissionRequests).toHaveLength(1)
+	} finally {
+		releaseSubmissions()
+
+		for (const submissionRequest of submissionRequests) {
+			const response = await submissionRequest.response()
+
+			if (response?.ok()) {
+				const submission = await response.json()
+				const cleanup = await request.delete(`${submissionsUrl}/${submission.id}`)
+
+				expect(cleanup.status()).toBe(204)
+			}
+		}
+	}
+})

@@ -4,24 +4,48 @@ När jag gick igenom den befintliga koden med hjälp av AI hittade vi tre möjli
 
 ## BUG-01 – Flera quizresultat vid långsamt API (inl 1)
 
-Status: Misstänkt bugg, ännu inte testad.
+**Status:** Reproducerad och åtgärdad i PR #48. Fixen verifierades i CI.
 
-**Problem:** När man klickar på Reveal my hero och API:t svarar långsamt verkar det som att man kan klicka igen. Det kan i så fall skapa flera submissions för samma quiz.
+**Problem:** Före fixen skickades två POST-anrop till `/submissions` när användaren dubbelklickade på Reveal my hero medan API-anropet pågick. Det kunde resultera i flera sparade resultat för samma quiz.
+
+Varje sparat resultat får ett eget ID. Ett dubbelklick kan därför ge onödiga databasposter och olika delningslänkar för samma omgång.
 
 **Kod:** `client/src/pages/quizPage.ts` och `client/src/app.ts`.
 
-**Så vill jag testa:** Jag slutför quizet mot testdatabasen, håller POST-anropet väntande och försöker skicka igen. Jag kontrollerar att knappen blir inaktiverad och att bara ett anrop skickas. Testfall: E2E-06.
+**Regressionstest:** `__tests__/e2e/quiz.spec.ts`
 
-**Möjlig lösning:** Ett pending-state som inaktiverar knappen under inskicket och förhindrar dubbla anrop. Jag behöver också kontrollera att användaren kan försöka igen om inskicket misslyckas.
+`should prevent duplicate submissions when double-clicking reveal my hero`
+
+Jag slutför quizet mot testdatabasen och låter Playwrights `page.route()` hålla POST-anropen väntande medan jag dubbelklickar på Reveal my hero. Sedan släpper jag anropen vidare och kontrollerar att endast ett POST-anrop skickades och att rätt hjälte visas.
+
+Jag använder riktiga API-anrop och ingen fast väntetid.
+
+**Förväntat resultat:** Ett POST-anrop.
+
+**Resultat före fixen:** Två POST-anrop.
+
+**Orsak:** Applikationen saknade ett tillstånd som kontrollerade om ett inskick redan pågick. Eftersom `await` inte förhindrar att funktionen anropas igen kunde flera POST-anrop skickas samtidigt.
+
+**Lösning:** Jag implementerade ett pending-state med `isSubmitting` och en guard clause i `client/src/app.ts`. När ett inskick pågår avslutas efterföljande funktionsanrop innan ett nytt API-anrop kan skickas. Tillståndet återställs i ett `finally`-block.
+
+Jag sätter `isSubmitting` till `true` före anropet till API:t. `finally` återställer värdet till `false` både när inskicket lyckas och när det misslyckas.
+
+Regressionstestet ändrades inte efter att buggen hade reproducerats.
+
+**Begränsning:** Lösningen skyddar mot upprepade inskick inom samma quizvy. Den gör inte API:t idempotent och inaktiverar inte knappen visuellt.
+
+Med idempotens i backend skulle upprepade anrop för samma inskick kunna ge tillbaka det sparade resultatet, till exempel med en idempotensnyckel. I dag kan två giltiga POST-anrop som når API:t skapa varsin post. Jag skulle också kunna inaktivera knappen och visa en laddningsindikator medan resultatet sparas, så att användaren ser att klicket registrerades.
 
 | Moment | Utfall/länk |
 | --- | --- |
-| Reproduktion och rött test lokalt | Återstår |
-| Commit och röd CI | Återstår |
-| Blockerad merge | Återstår |
-| Orsak och kodfix | Återstår |
-| Grönt test lokalt och i CI | Återstår |
-| PR och merge | Återstår |
+| Reproduktion och rött test lokalt | 3 av 3 körningar misslyckades |
+| Commit och röd CI | `4873d1c` · [Röd CI – 6 passed, 1 failed](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49897909652) |
+| Blockerad merge | Verifierad genom branch protection |
+| Orsak och kodfix | [Commit 8204a17](https://github.com/AlexJCodes/which-dev-hero-are-you-api/commit/8204a17b81c4c69e0457d7706772eaa6ea50c667) |
+| Grönt test i CI | [Grön CI – 7 passed på 6,7 sekunder](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/50039356191) |
+| PR och merge | [PR #48](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/48) – inväntar merge |
+
+**Övrig lärdom:** De två första CI-försöken misslyckades på grund av att Docker Hub returnerade HTTP 429. Båda försöken stannade när MySQL-imagen skulle hämtas, innan E2E-testerna kördes. Genom att använda Amazon ECR Public som alternativt image registry i CI kunde testmiljön startas och regressionstestet köras. [CI-försöken](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49896381720)
 
 ## BUG-02 – Blanksteg som användarnamn (inl 2)
 
@@ -45,6 +69,12 @@ Rött test, orsak, fix, grönt test och PR: fylls i efter testning.
 
 ## Övrigt – Biome
 
+**Status:** Åtgärdat.
+
 I [PR #42](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/42) upptäckte Codex ett problem med Biome. `npm run lint` i roten gick inte igenom på grund av de nästlade konfigurationerna. Backendens lint direkt mot `src` och frontendens verifiering rapporterades fungera.
 
-Detta vill jag rätta innan jag sätter upp CI. Jag räknar det som ett problem med utvecklingsverktygen och inte som den bugg som ska visas med E2E i uppgift 1.
+Problemet åtgärdades i [PR #44](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/44) genom att sätta `root: false` i frontendens Biome-konfiguration.
+
+Lint fungerar nu både lokalt och i vår CI-pipeline, som implementerades i [PR #47](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/47).
+
+Jag räknar detta som ett problem med utvecklingsverktygen och inte som den bugg som ska visas med E2E i uppgift 1.

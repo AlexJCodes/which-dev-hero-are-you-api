@@ -1,10 +1,10 @@
 import { createSubmission, getSubmissionById } from "./api/submissionsApi"
+import { createStatusMessage } from "./components/statusMessage"
 import { createExplorePage } from "./pages/explorePage"
 import { createLandingPage } from "./pages/landingPage"
 import { createQuizPage } from "./pages/quizPage"
 import { createResultPage } from "./pages/resultPage"
 import type { Submission } from "./types/submission.types"
-import { createStatusMessage } from "./components/statusMessage"
 
 type Screen = "landing" | "quiz" | "result" | "explore"
 
@@ -112,8 +112,15 @@ export function renderApp(app: HTMLDivElement) {
 		}
 
 		if (currentScreen === "quiz") {
+			let isSubmitting = false
 			const quizPage = createQuizPage({
 				onQuizComplete: async (answers) => {
+					if (isSubmitting) {
+						return
+					}
+
+					isSubmitting = true
+
 					try {
 						const submission = await createSubmission({
 							username: playerName,
@@ -145,6 +152,8 @@ export function renderApp(app: HTMLDivElement) {
 						)
 
 						app.replaceChildren(page)
+					} finally {
+						isSubmitting = false
 					}
 				},
 

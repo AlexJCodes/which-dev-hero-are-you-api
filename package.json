@@ -18,7 +18,8 @@
 		"test:e2e:report": "playwright show-report",
 		"test:unit": "vitest run __tests__/unit",
 		"test:integration": "vitest run __tests__/integration",
-		"test:watch": "vitest"
+		"test:watch": "vitest",
+		"test:e2e:mocked": "playwright test mocked-api.spec.ts"
 	},
 	"repository": {
 		"type": "git",

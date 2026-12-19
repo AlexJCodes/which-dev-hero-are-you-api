@@ -2,7 +2,7 @@
 // ---------------- VALIDATE COMMENT INPUT ------------------- //
 // ----------------------------------------------------------- //
 
-const MAX_AUTHOR_LENGTH = 100
+const MAX_AUTHOR_LENGTH = 50
 const MAX_CONTENT_LENGTH = 500
 
 export function isValidCommentAuthor(author: unknown): author is string {

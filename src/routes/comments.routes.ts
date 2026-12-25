@@ -65,7 +65,7 @@ commentsRouter.post(
 					.status(400)
 					.json(
 						createErrorResponse(
-							'Author is required and must be a non-empty string with max 100 characters',
+							'Author is required and must be a non-empty string with max 50 characters',
 						),
 					)
 			}
@@ -123,7 +123,7 @@ commentsRouter.patch('/comments/:id', async (req: Request<{ id: string }>, res: 
 			if (!isValidCommentAuthor(author)) {
 				return res
 					.status(400)
-					.json(createErrorResponse('Author must be a non-empty string with max 100 characters'))
+					.json(createErrorResponse('Author must be a non-empty string with max 50 characters'))
 			}
 
 			updateInput.author = author.trim()

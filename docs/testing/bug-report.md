@@ -1,6 +1,6 @@
 # Buggar och felsökning
 
-När jag gick igenom den befintliga koden med hjälp av AI hittade vi tre möjliga buggar. Jag vill inte rätta dem innan jag har skrivit tester som visar att problemen faktiskt finns. Nedan är mina anteckningar inför testningen.
+När jag gick igenom koden med hjälp av AI hittade vi tre möjliga buggar. BUG-01 och BUG-03 reproducerades med tester före fixen. BUG-02 sköts upp.
 
 ## BUG-01 – Flera quizresultat vid långsamt API (inl 1)
 
@@ -39,33 +39,41 @@ Med idempotens i backend skulle upprepade anrop för samma inskick kunna ge till
 | Moment | Utfall/länk |
 | --- | --- |
 | Reproduktion och rött test lokalt | 3 av 3 körningar misslyckades |
-| Commit och röd CI | `4873d1c` · [Röd CI – 6 passed, 1 failed](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49897909652) |
+| RED | [Regressionstest i bcadc4d](https://github.com/AlexJCodes/which-dev-hero-are-you-api/commit/bcadc4d) · [Röd CI på 4873d1c – 6 godkända och 1 misslyckat test](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49897909652) |
 | Blockerad merge | Verifierad genom branch protection |
 | Orsak och kodfix | [Commit 8204a17](https://github.com/AlexJCodes/which-dev-hero-are-you-api/commit/8204a17b81c4c69e0457d7706772eaa6ea50c667) |
-| Grönt test i CI | [Grön CI – 7 passed på 6,7 sekunder](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/50039356191) |
-| PR och merge | [PR #48](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/48) – inväntar merge |
+| GREEN | [Grön CI – 7 godkända tester på 6,7 sekunder](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/50039356191) |
+| PR och merge | [PR #48](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/48) – mergad i `67c807e` |
 
 **Övrig lärdom:** De två första CI-försöken misslyckades på grund av att Docker Hub returnerade HTTP 429. Båda försöken stannade när MySQL-imagen skulle hämtas, innan E2E-testerna kördes. Genom att använda Amazon ECR Public som alternativt image registry i CI kunde testmiljön startas och regressionstestet köras. [CI-försöken](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49896381720)
 
 ## BUG-02 – Blanksteg som användarnamn (inl 2)
 
-Status: Misstänkt bugg, ännu inte testad.
+**Status:** Uppskjuten och utanför den genomförda uppgiften.
 
-I `src/routes/submissions.routes.ts` kontrollerar POST att användarnamnet finns och är en sträng. En sträng som bara innehåller blanksteg verkar däremot passera valideringen. Jag vill även kontrollera PATCH.
-
-Jag tänker skriva ett integrationstest där jag skickar giltiga svar men ett användarnamn med enbart blanksteg. Det jag förväntar mig är ett 400-svar och att ingen submission skapas. Frontendens fallback till Anonymous Dev ska däremot fortfarande fungera eftersom det är avsiktligt.
-
-Rött test, orsak, fix, grönt test och PR: fylls i efter testning.
+Den ursprungliga observationen var att POST-valideringen av användarnamn i `src/routes/submissions.routes.ts` kunde släppa igenom en sträng som bara innehåller blanksteg. Det finns ingen testreproduktion eller fix för BUG-02 i PR #50.
 
 ## BUG-03 – Längd på författarnamn för kommentarer (inl 2)
 
-Status: Misstänkt bugg, ännu inte testad.
+**Status:** Reproducerad med ett enhetstest och åtgärdad i PR #50. Gränsvärdena verifierades även via API:t.
 
-I `src/utils/validateCommentInput.ts` tillåts upp till 100 tecken, medan kolumnen `author` i `database/schema.sql` har `VARCHAR(50)`. Det innebär att valideringen och databasen inte har samma gräns.
+I `src/utils/validateCommentInput.ts` var gränsen 100 tecken efter trimning. Kolumnen `character_comments.author` i MySQL är `VARCHAR(50)`. Valideringen godkände därför namn som överskred databasens maxlängd. [Databasschema](../../database/schema.sql)
 
-Jag tänker skriva enhetstester där 50 tecken godkänns och 51 tecken avvisas, utifrån databasens nuvarande gräns. Om det bekräftas vill jag rätta valideringen. Jag kan även komplettera med ett test av API:t.
+```ts
+test('should reject an author with 51 characters', () => {
+    expect(isValidCommentAuthor('a'.repeat(51))).toBe(false)
+})
+```
 
-Rött test, orsak, fix, grönt test och PR: fylls i efter testning.
+| Steg | Resultat | Underlag |
+| --- | --- | --- |
+| RED | Förväntat `false`, fick `true`. 15 godkända och 1 misslyckat enhetstest. | [Commit 108b057](https://github.com/AlexJCodes/which-dev-hero-are-you-api/commit/108b057) · [Rött test](screenshots/bug-03-unit-tests-red.png) |
+| GREEN | Gränsen sänktes från 100 till 50 och samma regressionstest passerade. Alla 16 dåvarande enhetstester blev gröna. | [Commit bda2fc4](https://github.com/AlexJCodes/which-dev-hero-are-you-api/commit/bda2fc4) · [Grönt test](screenshots/bug-03-unit-tests-green.png) |
+| Efter fixen | Två enhetstester med mockad `fetch` gav totalt 18 enhetstester. Fem integrationstester lades till, varav två täcker författargränsen. | [Commit d506309](https://github.com/AlexJCodes/which-dev-hero-are-you-api/commit/d506309) · [Slutliga enhets- och integrationstester](screenshots/unit-tests-green.png) |
+
+Både POST och PATCH använder den gemensamma valideringen. När namnet är ogiltigt svarar routes med HTTP 400 och anger `max 50 characters`. POST-meddelandet är `Author is required and must be a non-empty string with max 50 characters`. PATCH-meddelandet är `Author must be a non-empty string with max 50 characters`. [Validering](../../src/utils/validateCommentInput.ts) · [Kommentarsroutes](../../src/routes/comments.routes.ts)
+
+Supertest skickar POST till `/characters/yoda/comments` genom Express mot den lokala MySQL-databasen. Ett författarnamn på 50 tecken ger HTTP 201 och rätt författarnamn och karaktärs-ID. Ett namn på 51 tecken ger HTTP 400, `success: false` och ett meddelande som innehåller `max 50 characters`. Ett skapat testinlägg raderas efter testet. [Integrationstester](../../__tests__/integration/api.test.ts) · [BUG-03 i README](../../README.md#bug-03--comment-author-length) · [PR #50](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/50)
 
 ## Övrigt – Biome
 

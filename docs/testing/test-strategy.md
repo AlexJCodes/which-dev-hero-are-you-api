@@ -1,55 +1,62 @@
 # Teststrategi
 
-## Hur jag tänkt arbeta
-
-Jag vill börja med E2E och få de viktigaste användarflödena att fungera i CI innan jag går vidare till enhets- och integrationstester. Jag tycker det blir ett bra sätt att förstå skillnaden mellan de olika typerna av testning. Målet är att skriva testerna själv och använda AI som stöd vid bland annat felsökning, granskning och automatisering.
+Jag började med att testa de viktigaste användarflödena i Chromium. Sedan lade jag till enhetstester för quizlogik och validering, integrationstester mot MySQL och webbläsartester som styr utvalda API-svar. Med `Given`, `When` och `Then` visar jag förutsättningarna, handlingen och vad testet kontrollerar. I webbläsartesterna använder jag till exempel knappar och rubriker som användaren kan se.
 
 ## Miljöer
 
-När jag tog upp projektet igen fungerade inte den gamla Aiven-databasen. Med hjälp av Codex satte jag upp lokal MySQL via Docker. Jag flyttade även produktionen till TiDB och konfigurerade Render. Se [PR #42](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/42).
+När jag tog upp projektet igen fungerade den gamla Aiven-databasen inte längre. Med hjälp av Codex satte jag upp lokal MySQL via Docker. Jag flyttade produktionen till TiDB och konfigurerade Render. [PR #42](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/42)
 
 | Miljö | Databas | Användning |
 | --- | --- | --- |
-| Development | `dev_hero_dev`, port 3306 | Lokal utveckling, API på 3000 |
-| Test | `dev_hero_test`, port 3307 | Automatiserade tester, API på 3001 |
+| Utveckling | `dev_hero_dev`, port 3306 | Lokal utveckling, API på 3000 |
+| Test | `dev_hero_test`, port 3307 | Integrationstester och Playwright |
 | CI | Tillfällig MySQL med samma schema och seed | GitHub Actions |
-| Production | `dev_hero_prod` på TiDB | Live via Vercel och Render |
+| Produktion | `dev_hero_prod` på TiDB | Live via Vercel och Render |
 
-Jag startar testdatabasen med Docker Compose före Playwright. Playwright startar en separat frontend på port 5174 och ett lokalt API på port 3001. Frontendens `VITE_API_BASE_URL`, API:ts hälsokontroll och testernas API-anrop använder samma fasta localhost-adress. API:t ansluter till `dev_hero_test` på port 3307 och hälsokontrollen bekräftar att databasen går att nå.
+Enhetstesterna körs i Vitest utan databas eller frontendserver. Integrationstesterna läser lösenordet ur `.env.test`, sätter lokala databasvariabler och importerar Express-appen direkt via Supertest. De testar riktiga routes, validering, repositories och MySQL. Sviten stänger databaspoolen efter körningen.
 
-Varje test har en egen sida. Testerna som slutför quizet väljer sju kända svar från seed-datan och hämtar resultatens ID:n från webbläsarens POST-svar. Testet för den sparade länken skapar ett eget resultat via API:t. Testerna raderar de sparade resultaten i `finally`-block som körs även när en kontroll misslyckas. Testet för en ogiltig länk börjar vänta på API-svaret innan sidan öppnas och kontrollerar sedan svaret och sidan.
+Playwright startar API:t på port 3001 och Vite på 5174. API:ts hälsokontroll bekräftar att testdatabasen går att nå. Frontendens `VITE_API_BASE_URL` och testernas API-anrop använder samma localhost-adress. Det gäller även när endast de fyra mockade testerna väljs. [Lokal testmiljö](../../README.md#test-setup) · [Playwright-konfiguration](../../playwright.config.ts) · [Vitest-konfiguration](../../vitest.config.mts)
 
-## Testfiler
+## Testfiler och kommandon
 
 ```text
 __tests__/
 ├── e2e/
-│   ├── landing.spec.ts
+│   ├── fixtures/
+│   │   └── mock-data.ts
 │   ├── explore.spec.ts
+│   ├── landing.spec.ts
+│   ├── mocked-api.spec.ts
 │   ├── quiz.spec.ts
 │   ├── result.spec.ts
 │   └── test-environment.ts
 ├── integration/
-│   └── submissions.test.ts
+│   └── api.test.ts
 └── unit/
-    └── calculateResult.test.ts
+    ├── calculateResult.test.ts
+    ├── questionsApi.test.ts
+    ├── validateAnswers.test.ts
+    └── validateCommentInput.test.ts
 ```
 
-Playwright kör sju Chromium-tester från `*.spec.ts` i `__tests__/e2e/`. Biome kontrollerar TypeScript-filerna under `__tests__/` och `playwright.config.ts`.
+Vitest hittar `*.test.ts` i katalogerna för enhet och integration. Playwright kör `*.spec.ts` i Chromium, med en worker och noll omkörningar. `test-environment.ts` och `fixtures/mock-data.ts` delas av testerna och räknas inte som testfiler. Det finns 10 testfiler med 34 tester.
 
-Jag delar upp testen med kommentarerna `Given`, `When` och `Then`. Det hjälper mig att se vilka förutsättningar jag behöver, vilken handling jag testar och vad jag förväntar mig efteråt.
+| Kommando | Omfattning |
+| --- | --- |
+| `npm test` | 18 enhetstester, 5 integrationstester och 11 Playwright-tester i följd |
+| `npm run test:unit` | Enhetstester i Vitest |
+| `npm run test:integration` | Integrationstester i Vitest med Supertest och test-MySQL |
+| `npm run test:e2e` | Alla 11 Playwright-tester, varav 4 med svar från mockar |
+| `npm run test:e2e:mocked` | 4 Playwright-tester med mockade svar |
+| `npm run test:e2e -- landing.spec.ts explore.spec.ts quiz.spec.ts result.spec.ts` | De 7 ursprungliga Playwright-testerna |
 
-- **Given** beskriver förutsättningarna, till exempel att appen körs eller att testdata finns.
-- **When** beskriver vad användaren gör, till exempel att öppna startsidan.
-- **Then** innehåller kontrollerna av det förväntade resultatet, till exempel att rubriken och knapparna visas.
+[Fler testkommandon](../../README.md#running-tests) · [Testtabell](../../README.md#test-table)
 
 ## Inlämning 1 – E2E med Playwright
 
-De här testfallen körs mot det lokala API:t och testdatabasen med `npm run test:e2e`.
-
 | ID | Testfall | Förväntat resultat |
 | --- | --- | --- |
-| Smoke | Öppna startsidan | Rubriken, namnfältet och knapparna Start Quiz och Explore heroes visas. |
+| Smoke | Öppna startsidan | Rubriken, namnfältet och knapparna Start Quiz och Explore Heroes visas. |
 | E2E-01 | Slutför quiz för Alex med kända svar | Alex, Elder Byte, undertiteln och knappen Copy result link visas. Adressen får en `submission`-parameter. |
 | E2E-02 | Öppna quizet utan att välja svar | Första frågan visas och Next question är inaktiverad. |
 | E2E-03 | Öppna sparad resultatlänk | Alex, Elder Byte och The Wise Refactor Master visas. |
@@ -57,53 +64,43 @@ De här testfallen körs mot det lokala API:t och testdatabasen med `npm run tes
 | E2E-05 | Öppna en ogiltig resultatlänk | API:t svarar med HTTP 404, Result not found visas och Back to start leder till startsidan. |
 | E2E-06 | Dubbelklicka på Reveal my hero medan inskicket väntar | Ett POST-anrop skickas till `/submissions` och Elder Byte visas. |
 
-Den 16 december 2026 gav tre körningar i rad med `npm run test:e2e` 6/6 godkända tester vardera. Databasen hade samma submission-ID:n före och efter varje körning. Det gällde även när Codex framkallade ett misslyckande i vart och ett av de två tester som skapar resultat.
+Varje test har en egen sida. Testerna som slutför quizet väljer sju kända svar från seed-datan och hämtar resultatens ID:n från webbläsarens POST-svar. Testet för den sparade länken skapar ett eget resultat via API:t. De raderar sina resultat i `finally`, även vid testfel. Testet för den ogiltiga länken börjar vänta på API-svaret innan sidan öppnas.
 
-I E2E-06 använder jag `page.route()` för att hålla POST-anropen väntande tills dubbelklicket är klart. Sedan släpper jag dem vidare till det riktiga test-API:t och kontrollerar resultatet och antalet POST-anrop. I testets `finally` släpper jag anropen även om en kontroll misslyckas och raderar resultaten från de lyckade POST-svaren. [BUG-01](bug-report.md#bug-01--flera-quizresultat-vid-långsamt-api-inl-1)
+Den 16 december 2026 gav tre lokala körningar av den dåvarande sviten 6/6 godkända tester vardera. Databasen hade samma submission-ID:n före och efter körningarna. Codex verifierade även rensningen när en assertion fick misslyckas avsiktligt i vart och ett av de två testerna som då skapade resultat.
+
+Regressionstestet för BUG-01 blev det sjunde testet. `page.route()` håller POST-anropen väntande medan testet dubbelklickar. Sedan släpper `route.continue()` dem vidare till det riktiga test-API:t. Vid testfel släpper `finally` också de väntande anropen och tar bort resultat från lyckade POST-svar. [BUG-01](bug-report.md#bug-01--flera-quizresultat-vid-långsamt-api-inl-1)
+
+## Inlämning 2 – Enhets- och integrationstester
+
+| Testfil | Omfattning |
+| --- | --- |
+| `calculateResult.test.ts` | 5 tester av högsta poäng, likaläge, ett svar, identiska svar och tom lista. |
+| `validateCommentInput.test.ts` | 8 tester av författarnamn och kommentarstext, inklusive längdgränser, blanksteg och fel typ på författaren. |
+| `validateAnswers.test.ts` | 3 tester av kända och okända ID:n och fel från `getCharacterIds`, som ersätts med `vi.fn()`. |
+| `questionsApi.test.ts` | 2 enhetstester av den isolerade funktionen `getQuestions`. En mockad `fetch` returnerar frågor eller HTTP 500. |
+| `api.test.ts` | 5 Supertest-tester av databashälsa, skapa och hämta resultat, okända karaktärs-ID:n och kommentarsgränserna 50/51 tecken. Testet sätter databasvariablerna och använder riktig test-MySQL. |
+
+Integrationstesterna rensar skapade resultat och kommentarer i `finally`. BUG-03 upptäcktes i ett enhetstest och gränsen verifierades även genom POST-routen. [BUG-03](bug-report.md#bug-03--längd-på-författarnamn-för-kommentarer-inl-2)
+
+## Inlämning 2 – Mockad E2E för VG
+
+| Fall | Kontroll | Skäl att mocka |
+| --- | --- | --- |
+| Lyckat svar | `GET /characters` ger två kända hjältar. Båda namnen och exakt två kort visas. | Testet styr vilka hjältar frontend får. |
+| HTTP 500 | Första `GET /questions` ger ett fel. Try again gör ett andra anrop, frågan visas och felvyn försvinner. | Testet styr fel och återhämtning utan att stoppa API:t. |
+| Tomt svar | `GET /questions` ger `[]`. No questions found visas och Back to start öppnar startsidan. | Testet provar tomläget med databasen intakt. |
+| Långsamt svar | Testet väntar på frågeanropet, kontrollerar laddning, släpper Promise-spärren och kontrollerar att frågan visas och laddningstexten försvinner. | Testet bestämmer när svaret får komma. |
+
+Testnamnen beskriver beteendet. `page.route()` fångar anropen och `route.fulfill()` levererar svaren utan kontakt med API:t. Testerna delar typade fixtures för `Character[]` och `Question[]`. Playwright väntar på händelser och kontroller av sidans tillstånd, utan fasta väntetider eller `waitForTimeout`. Tre körningar i rad gav 4/4 med tiderna 11,7, 13,9 och 12,1 sekunder. [Skärmdump från de tre körningarna](screenshots/mocked-e2e-run-x3.png)
 
 ## CI och kvalitetssäkring
 
-Jag använder Biome för att få snabb återkoppling på lintfel i koden och GitHub Actions för att köra samma kontroller vid varje PR. Med branch protection blev det tydligt hur ett misslyckat test kan stoppa en merge till `main`.
+Jag använder Biome för snabb återkoppling på lintfel i bland annat testfilerna och `playwright.config.ts`. GitHub Actions kör samma kontroller vid PR till `main` och push till `main`. Reglerna för `main` kräver PR och godkänt `Quality checks`. Antalet obligatoriska granskare är noll.
 
-1. Biome-problemet som upptäcktes i PR #42 rättades i [PR #44](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/44).
-2. Jag satte upp Playwright med ett smoke test och fem användarflödestester. Regressionstestet för BUG-01 blev det sjunde testet.
-3. Jag skrev `.github/workflows/ci.yml` själv med stöd från ChatGPT. Workflowet kör lint, backendbygge, frontendverifiering och sju Chromium-tester på Ubuntu med Node.js 24 vid PR mot `main` och push till `main`. Jobbet väntar på att den tillfälliga MySQL-databasen är seedad och redo. Rapporten laddas upp när den finns, även vid testfel, och databasvolymen tas bort med `docker compose down -v`.
-4. Branch protection kräver PR och godkänd `Quality checks` för `main`. Eftersom det är ett individuellt projekt krävs ingen extra granskare.
-5. BUG-01 reproducerades i tre lokala körningar i rad. CI på `4873d1c` gav 6 godkända och 1 misslyckat test. Branch protection blockerade merge. [Röd CI](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49897909652)
-6. Frontendfixen i `8204a17` gav 7 godkända tester på 6,7 sekunder i CI med samma regressionstest. Båda CI-körningarna laddade upp Playwright-rapporten och tog bort testdatabasens volym. [Grön CI](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/50039356191) · [PR #48](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/48)
-7. Bygg vidare på samma CI i inlämning 2.
+- Problemet med nästlade Biome-konfigurationer upptäcktes i PR #42 och rättades i [PR #44](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/44).
+- Jag skrev det ursprungliga CI-workflowet med vägledning från ChatGPT. Innan regressionstestet lades till verifierade Codex de sex testerna i en separat Ubuntu-miljö med Node.js 24. En avsiktligt kort timeout gav felkod och skapade en rapport, en skärmbild och en trace. Codex kontrollerade att den tillfälliga databasvolymen togs bort. [PR #47](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/47)
+- Två CI-försök för BUG-01 stannade före testerna när Docker Hub svarade HTTP 429. CI bytte till Amazon ECR Public via `MYSQL_IMAGE=public.ecr.aws/docker/library/mysql:8.4`. Lokalt används `mysql:8.4` som standard. [CI-försöken](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49896381720) · [Commit 4873d1c](https://github.com/AlexJCodes/which-dev-hero-are-you-api/commit/4873d1c)
+- BUG-01 reproducerades i tre lokala körningar. Röd CI gav 6 godkända och 1 misslyckat test och branch protection blockerade merge. Fixen gav 7 godkända på 6,7 sekunder med samma regressionstest. Båda körningarna laddade upp rapporten och tog bort testdatabasens volym. [Röd CI](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49897909652) · [Grön CI](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/50039356191) · [PR #48](https://github.com/AlexJCodes/which-dev-hero-are-you-api/pull/48)
+- I PR #50 kör samma CI-jobb lint, backendbygge, frontendverifiering och `npm test` på Ubuntu med Node.js 24. Jobbet väntar på seedad MySQL, installerar Chromium och kör alla 34 tester. På `05e6abc` passerade 18 enhetstester, 5 integrationstester och 11 E2E-tester (7 med riktigt test-API och 4 med mockade svar). Rapporten och eventuella felbilder och traces laddas upp när de finns, med 14 dagars lagring. Efter körningen tas den tillfälliga databasvolymen bort med `docker compose down -v`. Uppladdning och rensning körs även vid testfel. [Workflow](../../.github/workflows/ci.yml) · [Grön Quality checks för PR #50](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/50477877447/job/155753253811)
 
-De två första CI-försöken för BUG-01 stannade när Docker Hub svarade HTTP 429 vid hämtningen av MySQL-imagen. Därför använder CI Amazon ECR Public via `MYSQL_IMAGE`, satt till `public.ecr.aws/docker/library/mysql:8.4`. Då kunde testdatabasen starta med MySQL 8.4. Lokalt är `mysql:8.4` fortfarande standard. [CI-försöken](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions/runs/49896381720) · [Commit 4873d1c](https://github.com/AlexJCodes/which-dev-hero-are-you-api/commit/4873d1c)
-
-Innan regressionstestet lades till granskade Codex workflowet och verifierade kommandona lokalt i en separat Ubuntu-miljö med Node.js 24. Alla sex tester passerade. En körning med en avsiktligt kort timeout gav felkod och skapade en HTML-rapport, en skärmbild och en trace. Codex kontrollerade även att den tillfälliga databasvolymen togs bort. Körningar på GitHubs runners och deras rapporter visas i [GitHub Actions](https://github.com/AlexJCodes/which-dev-hero-are-you-api/actions).
-
-Jag vill använda tydliga testnamn och selectors som utgår från vad användaren ser. Undviker fasta väntetider och att försvaga assertions eller skippa tester för att få en grön körning. En grön CI betyder att de kontroller jag faktiskt lagt in passerar, inte att appen är helt buggfri.
-
-## Inlämning 2 – enhets- och integrationstester
-
-| Typ | Det jag vill testa |
-| --- | --- |
-| Enhet | `calculateResult` med majoritet, upprepade svar och gränsfall. Bestäm förväntat beteende vid lika resultat innan testet skrivs. |
-| Enhet | Validering av kommentarer, inklusive 50/51 tecken, tomma värden och fel typ. |
-| Enhet med mock | `validateAnswers` med mockad `getCharacterIds` för giltiga och ogiltiga svar. |
-| Integration | Express-routes via Supertest, t.ex. giltig submission, blankt namn, ogiltiga svar och 404. |
-| Integration med API-mock | Frontendens quiz- eller hjälteflöde tillsammans med API-lagret. Mocka `fetch` och kontrollera att data visas eller att felmeddelande visas. |
-
-Jag siktar på minst fem enhetstester och tre integrationstester. Några integrationstester kan gå mot den riktiga lokala testdatabasen, men mockade funktioner och API-anrop ska även testas separat så att externa tjänster inte behövs. Jag behöver skilja på ett integrationstest av flera delar och ett isolerat test av en fetch-funktion.
-
-## Inlämning 2 – E2E för VG
-
-Här vill jag använda Playwrights `page.route()` för att kontrollera API-svaren och göra testerna mer förutsägbara. Jag återanvänder mock-data och helpers/fixtures där det behövs.
-
-| ID | Mockat fall | Vad jag vill kontrollera | Varför mocka? |
-| --- | --- | --- | --- |
-| VG-E2E-01 | Success, t.ex. GET /characters med 200 och kända hjältar | Rätt hjältar visas. | Förutsägbar data utan beroende av databasen. |
-| VG-E2E-02 | GET /questions med HTTP 500 | Felmeddelande visas. Try again fungerar när API:t sedan svarar rätt. | Jag kan framkalla ett serverfel utan att stänga ner API:t. |
-| VG-E2E-03 | GET /questions med 200 och tom array | No questions found visas, Back to start fungerar. | Jag slipper tömma databasen för att testa tomt svar. |
-| VG-E2E-04 | GET /questions med kontrollerat fördröjt svar | Loading visas medan anropet väntar och försvinner när frågorna laddats. | Jag kan styra när svaret kommer utan att förlita mig på faktisk nätverksfördröjning. |
-
-För det långsamma svaret vill jag hålla anropet väntande tills testet kontrollerat loading-state, sedan släppa ett giltigt svar. Ingen `sleep` eller `waitForTimeout`. Jag kör VG-sviten tre gånger i rad och sparar resultatet från varje körning. Testnamnen ska beskriva beteendet.
-
-## Dokumentation
-
-Jag fyller i [uppgift 1](assignment-1.md) och [uppgift 2](assignment-2.md) efter hand. Röda och gröna tester samt länkar till PR och CI sparas i [buggrapporterna](bug-report.md). AI-arbetet dokumenteras i [AI-loggen](ai-log.md). README ska innehålla de delar som krävs i uppgifterna, även om den länkar vidare till mer detaljerade dokument.
+[Inlämning 1](assignment-1.md) · [Inlämning 2](assignment-2.md) · [AI-logg](ai-log.md)
